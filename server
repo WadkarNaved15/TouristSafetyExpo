@@ -1,0 +1,721 @@
+import express from "express";
+import cors from "cors";
+import dotenv from "dotenv";
+import { ethers } from "ethers";
+import { PinataSDK } from "pinata";
+import crypto from "crypto";
+import fs from "fs";
+import { File } from "node:buffer";
+
+
+const contractABI = [
+      {
+        "inputs": [
+          {
+            "internalType": "address",
+            "name": "admin",
+            "type": "address"
+          }
+        ],
+        "stateMutability": "nonpayable",
+        "type": "constructor"
+      },
+      {
+        "inputs": [],
+        "name": "AccessControlBadConfirmation",
+        "type": "error"
+      },
+      {
+        "inputs": [
+          {
+            "internalType": "address",
+            "name": "account",
+            "type": "address"
+          },
+          {
+            "internalType": "bytes32",
+            "name": "neededRole",
+            "type": "bytes32"
+          }
+        ],
+        "name": "AccessControlUnauthorizedAccount",
+        "type": "error"
+      },
+      {
+        "anonymous": false,
+        "inputs": [
+          {
+            "indexed": true,
+            "internalType": "bytes32",
+            "name": "did",
+            "type": "bytes32"
+          },
+          {
+            "indexed": false,
+            "internalType": "string",
+            "name": "cid",
+            "type": "string"
+          },
+          {
+            "indexed": true,
+            "internalType": "address",
+            "name": "issuer",
+            "type": "address"
+          },
+          {
+            "indexed": false,
+            "internalType": "uint256",
+            "name": "issuedAt",
+            "type": "uint256"
+          }
+        ],
+        "name": "DIDRegistered",
+        "type": "event"
+      },
+      {
+        "anonymous": false,
+        "inputs": [
+          {
+            "indexed": true,
+            "internalType": "bytes32",
+            "name": "did",
+            "type": "bytes32"
+          },
+          {
+            "indexed": true,
+            "internalType": "address",
+            "name": "revoker",
+            "type": "address"
+          },
+          {
+            "indexed": false,
+            "internalType": "uint256",
+            "name": "revokedAt",
+            "type": "uint256"
+          }
+        ],
+        "name": "DIDRevoked",
+        "type": "event"
+      },
+      {
+        "inputs": [
+          {
+            "internalType": "bytes32",
+            "name": "role",
+            "type": "bytes32"
+          },
+          {
+            "internalType": "address",
+            "name": "account",
+            "type": "address"
+          }
+        ],
+        "name": "grantRole",
+        "outputs": [],
+        "stateMutability": "nonpayable",
+        "type": "function"
+      },
+      {
+        "inputs": [
+          {
+            "internalType": "bytes32",
+            "name": "did",
+            "type": "bytes32"
+          },
+          {
+            "internalType": "string",
+            "name": "cid",
+            "type": "string"
+          }
+        ],
+        "name": "registerDID",
+        "outputs": [],
+        "stateMutability": "nonpayable",
+        "type": "function"
+      },
+      {
+        "inputs": [
+          {
+            "internalType": "bytes32",
+            "name": "role",
+            "type": "bytes32"
+          },
+          {
+            "internalType": "address",
+            "name": "callerConfirmation",
+            "type": "address"
+          }
+        ],
+        "name": "renounceRole",
+        "outputs": [],
+        "stateMutability": "nonpayable",
+        "type": "function"
+      },
+      {
+        "inputs": [
+          {
+            "internalType": "bytes32",
+            "name": "did",
+            "type": "bytes32"
+          }
+        ],
+        "name": "revokeDID",
+        "outputs": [],
+        "stateMutability": "nonpayable",
+        "type": "function"
+      },
+      {
+        "inputs": [
+          {
+            "internalType": "bytes32",
+            "name": "role",
+            "type": "bytes32"
+          },
+          {
+            "internalType": "address",
+            "name": "account",
+            "type": "address"
+          }
+        ],
+        "name": "revokeRole",
+        "outputs": [],
+        "stateMutability": "nonpayable",
+        "type": "function"
+      },
+      {
+        "anonymous": false,
+        "inputs": [
+          {
+            "indexed": true,
+            "internalType": "bytes32",
+            "name": "role",
+            "type": "bytes32"
+          },
+          {
+            "indexed": true,
+            "internalType": "bytes32",
+            "name": "previousAdminRole",
+            "type": "bytes32"
+          },
+          {
+            "indexed": true,
+            "internalType": "bytes32",
+            "name": "newAdminRole",
+            "type": "bytes32"
+          }
+        ],
+        "name": "RoleAdminChanged",
+        "type": "event"
+      },
+      {
+        "anonymous": false,
+        "inputs": [
+          {
+            "indexed": true,
+            "internalType": "bytes32",
+            "name": "role",
+            "type": "bytes32"
+          },
+          {
+            "indexed": true,
+            "internalType": "address",
+            "name": "account",
+            "type": "address"
+          },
+          {
+            "indexed": true,
+            "internalType": "address",
+            "name": "sender",
+            "type": "address"
+          }
+        ],
+        "name": "RoleGranted",
+        "type": "event"
+      },
+      {
+        "anonymous": false,
+        "inputs": [
+          {
+            "indexed": true,
+            "internalType": "bytes32",
+            "name": "role",
+            "type": "bytes32"
+          },
+          {
+            "indexed": true,
+            "internalType": "address",
+            "name": "account",
+            "type": "address"
+          },
+          {
+            "indexed": true,
+            "internalType": "address",
+            "name": "sender",
+            "type": "address"
+          }
+        ],
+        "name": "RoleRevoked",
+        "type": "event"
+      },
+      {
+        "inputs": [],
+        "name": "DEFAULT_ADMIN_ROLE",
+        "outputs": [
+          {
+            "internalType": "bytes32",
+            "name": "",
+            "type": "bytes32"
+          }
+        ],
+        "stateMutability": "view",
+        "type": "function"
+      },
+      {
+        "inputs": [
+          {
+            "internalType": "bytes32",
+            "name": "role",
+            "type": "bytes32"
+          }
+        ],
+        "name": "getRoleAdmin",
+        "outputs": [
+          {
+            "internalType": "bytes32",
+            "name": "",
+            "type": "bytes32"
+          }
+        ],
+        "stateMutability": "view",
+        "type": "function"
+      },
+      {
+        "inputs": [
+          {
+            "internalType": "bytes32",
+            "name": "role",
+            "type": "bytes32"
+          },
+          {
+            "internalType": "address",
+            "name": "account",
+            "type": "address"
+          }
+        ],
+        "name": "hasRole",
+        "outputs": [
+          {
+            "internalType": "bool",
+            "name": "",
+            "type": "bool"
+          }
+        ],
+        "stateMutability": "view",
+        "type": "function"
+      },
+      {
+        "inputs": [],
+        "name": "ISSUER_ROLE",
+        "outputs": [
+          {
+            "internalType": "bytes32",
+            "name": "",
+            "type": "bytes32"
+          }
+        ],
+        "stateMutability": "view",
+        "type": "function"
+      },
+      {
+        "inputs": [
+          {
+            "internalType": "bytes32",
+            "name": "did",
+            "type": "bytes32"
+          }
+        ],
+        "name": "resolveDID",
+        "outputs": [
+          {
+            "internalType": "string",
+            "name": "cid",
+            "type": "string"
+          },
+          {
+            "internalType": "address",
+            "name": "issuer",
+            "type": "address"
+          },
+          {
+            "internalType": "uint256",
+            "name": "issuedAt",
+            "type": "uint256"
+          },
+          {
+            "internalType": "bool",
+            "name": "revoked",
+            "type": "bool"
+          },
+          {
+            "internalType": "uint256",
+            "name": "revokedAt",
+            "type": "uint256"
+          }
+        ],
+        "stateMutability": "view",
+        "type": "function"
+      },
+      {
+        "inputs": [
+          {
+            "internalType": "bytes4",
+            "name": "interfaceId",
+            "type": "bytes4"
+          }
+        ],
+        "name": "supportsInterface",
+        "outputs": [
+          {
+            "internalType": "bool",
+            "name": "",
+            "type": "bool"
+          }
+        ],
+        "stateMutability": "view",
+        "type": "function"
+      }
+    ];
+
+dotenv.config();
+const app = express();
+app.use(cors());
+app.use(express.json());
+
+// Blockchain setup
+const provider = new ethers.JsonRpcProvider(process.env.RPC_URL); // Polygon Amoy RPC
+const wallet = new ethers.Wallet(process.env.PRIVATE_KEY, provider);
+const contract = new ethers.Contract(process.env.CONTRACT_ADDRESS, contractABI, wallet);
+const AUTHORITY_API_KEY = process.env.AUTHORITY_API_KEY;
+const publicKeyPem =  fs.readFileSync("../authority_public.pem", "utf8");
+const privateKeyPem =  fs.readFileSync("../server_private.pem", "utf8");
+
+function verifySignature(req) {
+  const signature = req.headers["x-signature"];
+  const timestamp = req.headers["x-timestamp"];
+  if (!signature || !timestamp) return false;
+
+  // Prevent replay attacks
+  const now = Date.now();
+  if (Math.abs(now - parseInt(timestamp)) > 5 * 60 * 1000) {
+    return false;
+  }
+
+  const verifier = crypto.createVerify("RSA-SHA256");
+  verifier.update(req.originalUrl + "|" + timestamp + "|" + JSON.stringify(req.body || {}));
+  verifier.end();
+
+  return verifier.verify(authorityPublicKeyPem, Buffer.from(signature, "base64"));
+}
+
+// AES-256-GCM encrypt JSON
+function aesEncryptJson(obj) {
+  const json = JSON.stringify(obj);
+  const key = crypto.randomBytes(32); // 256-bit AES key
+  const iv = crypto.randomBytes(12);  // 96-bit IV for GCM
+  const cipher = crypto.createCipheriv("aes-256-gcm", key, iv);
+  const encrypted = Buffer.concat([cipher.update(json, "utf8"), cipher.final()]);
+  const authTag = cipher.getAuthTag();
+  return {
+    encryptedData: encrypted.toString("hex"),
+    iv: iv.toString("hex"),
+    authTag: authTag.toString("hex"),
+    symmetricKey: key.toString("hex")
+  };
+}
+
+
+
+function encryptSymmetricKeyWithPublicKey(symKeyHex, publicKeyPem) {
+  return crypto.publicEncrypt(
+    {
+      key: publicKeyPem,
+      padding: crypto.constants.RSA_PKCS1_OAEP_PADDING,
+      oaepHash: "sha256",
+    },
+    Buffer.from(symKeyHex, "hex")
+  ).toString("hex");
+}
+
+// Decrypt AES key with Server’s RSA Private Key
+function decryptSymmetricKeyWithPrivateKey(encryptedSymKeyHex, privateKeyPem) {
+  return crypto.privateDecrypt(
+    {
+      key: privateKeyPem,
+      padding: crypto.constants.RSA_PKCS1_OAEP_PADDING,
+      oaepHash: "sha256",
+    },
+    Buffer.from(encryptedSymKeyHex, "hex")
+  ).toString("hex");
+}
+
+// AES decrypt JSON
+function aesDecryptJson({ encryptedData, iv, authTag }, symmetricKeyHex) {
+  const key = Buffer.from(symmetricKeyHex, "hex");
+  const decipher = crypto.createDecipheriv(
+    "aes-256-gcm",
+    key,
+    Buffer.from(iv, "hex")
+  );
+  decipher.setAuthTag(Buffer.from(authTag, "hex"));
+  const decrypted = Buffer.concat([
+    decipher.update(Buffer.from(encryptedData, "hex")),
+    decipher.final(),
+  ]);
+  return JSON.parse(decrypted.toString("utf8"));
+}
+
+
+// Pinata setup
+const pinata = new PinataSDK({
+  pinataJwt: process.env.PINATA_JWT,
+  pinataGateway: "purple-magnificent-bovid-818.mypinata.cloud",
+});
+
+
+/* ---------- MIDDLEWARES ---------- */
+function requireAuthority(req, res, next) {
+  if (req.headers["x-authority-key"] !== AUTHORITY_API_KEY) {
+    return res.status(401).json({ error: "Unauthorized - authority key required" });
+  }
+  next();
+}
+
+// Generate DID
+// Security: Generate cryptographically secure DID with salt
+function generateCoreDID({ passportNo, aadhaarNo, nationalId, phone, country, dob }) {
+  const salt = crypto.randomBytes(32).toString("hex");
+
+  // Concatenate all available identifiers
+  const idParts = [
+    passportNo || "",
+    aadhaarNo || "",
+    nationalId || "",
+    phone || "",
+    dob || "",
+    country || ""
+  ].filter(Boolean); // remove empty ones
+
+  if (idParts.length === 0) {
+    throw new Error("No valid identifiers provided for DID generation");
+  }
+
+  const combined = idParts.join("|") + "|" + salt;
+  const did = ethers.keccak256(ethers.toUtf8Bytes(combined));
+
+  return { did, salt };
+}
+
+app.post("/issue", async (req, res) => {
+  try {
+    const { passportNo, aadhaarNo, nationalId, phone, country, dob, touristData } = req.body;
+
+    console.log("📝 Processing DID issuance request:", { passportNo, aadhaarNo, nationalId, phone, country, dob });
+
+    // ---- 1) Generate DID using ALL available identifiers ----
+    const { did, salt } = generateCoreDID({ passportNo, aadhaarNo, nationalId, phone, country, dob });
+    console.log(`✅ Core DID generated: ${did} with salt: ${salt}`);
+
+    // ---- 2) Enhance tourist data ----
+    const enhancedData = {
+      ...touristData,
+      issuedAt: Date.now(),
+      salt,
+      version: "1.0",
+      idTypesUsed: {
+        passport: !!passportNo,
+        aadhaar: !!aadhaarNo,
+        nationalId: !!nationalId,
+        phone: !!phone
+      }
+    };
+
+    // ---- 3) Encrypt tourist data with AES ----
+    const aesResult = aesEncryptJson(enhancedData);
+
+    // ---- 4) Encrypt AES key with Authority Public Key ----
+    const encryptedSymmetricKey = encryptSymmetricKeyWithPublicKey(
+      aesResult.symmetricKey,
+      publicKeyPem
+    );
+
+    // ---- 5) Build object to pin ----
+    const pinObject = {
+      meta: {
+        type: "encrypted-did",
+        didPreview: did.slice(0, 10),
+        issuedAt: Date.now(),
+        idTypesUsed: enhancedData.idTypesUsed
+      },
+      payload: {
+        encryptedData: aesResult.encryptedData,
+        iv: aesResult.iv,
+        authTag: aesResult.authTag,
+      },
+      encryptedKey: encryptedSymmetricKey,
+    };
+
+    const jsonFile = new File(
+      [JSON.stringify(pinObject, null, 2)],
+      `did-${Date.now()}.json`,
+      { type: "application/json" }
+    );
+
+    // ---- 6) Upload to Pinata (private) ----
+    const upload = await pinata.upload.private.file(jsonFile, {
+      name: `Encrypted Tourist DID - ${did.slice(0, 10)}...`,
+      keyvalues: {
+        type: "encrypted-did",
+        country: country,
+        issuedAt: Date.now().toString(),
+      },
+    });
+
+    const cid = upload.cid;
+
+    // ---- 7) Register DID on blockchain ----
+    const gasEstimate = await contract.registerDID.estimateGas(did, cid);
+    const tx = await contract.registerDID(did, cid, {
+      gasLimit: (gasEstimate * 120n) / 100n,
+    });
+
+    const receipt = await tx.wait();
+    console.log(`✅ DID registered: ${did} with CID: ${cid}`);
+
+    // ---- 8) Response ----
+    res.json({
+      did,
+      cid,
+      txHash: tx.hash,
+      blockNumber: receipt.blockNumber,
+      salt, // Client must keep this safe
+    });
+  } catch (error) {
+    console.error("❌ DID issuance error:", error);
+    res.status(500).json({ error: error.message });
+  }
+});
+
+
+// ✅ Resolve DID
+app.get("/resolve/:did", async (req, res) => {
+  try {
+    const did = req.params.did;
+    const includeData = req.query.includeData === "true";
+
+    // 1) Query the blockchain
+    const [cid, issuer, issuedAt, revoked, revokedAt] = await contract.resolveDID(did);
+    if (!cid) {
+      return res.status(404).json({ error: "DID not found" });
+    }
+
+    const result = {
+      did,
+      cid,
+      issuer,
+      issuedAt: issuedAt.toString(),
+      revoked,
+      revokedAt: revokedAt.toString(),
+    };
+
+    // 2) If authority wants decrypted data
+    if (includeData) {
+      if (req.headers["x-authority-key"] !== AUTHORITY_API_KEY) {
+        return res.status(401).json({ error: "Unauthorized to include decrypted data" });
+      }
+
+      try {
+        // 3) Request private access link from Pinata
+        const accessLink = await pinata.gateways.private.createAccessLink({
+          cid,
+          expires: 300, // valid for 5 minutes
+        });
+
+        // 4) Fetch the encrypted file
+        const response = await fetch(accessLink);
+        if (!response.ok) throw new Error(`Pinata fetch failed: ${response.status}`);
+        const ipfsJson = await response.json();
+
+        // 5) Extract payload + encryptedKey
+        const { payload, encryptedKey } = ipfsJson;
+        if (!payload || !encryptedKey) {
+          throw new Error("Malformed encrypted DID object");
+        }
+
+        // 6) Decrypt symmetric AES key using SERVER_PRIVATE_KEY_PEM
+        const symKeyHex = decryptSymmetricKeyWithPrivateKey(encryptedKey,privateKeyPem);
+
+        // 7) Decrypt payload
+        const decryptedData = aesDecryptJson(payload, symKeyHex);
+
+        result.data = decryptedData;
+      } catch (err) {
+        console.error("❌ Resolve decryption error:", err);
+        result.dataError = "Failed to fetch/decrypt encrypted data";
+      }
+    }
+
+    res.json(result);
+  } catch (error) {
+    console.error("❌ Resolve DID error:", error);
+    if (error.code === "CALL_EXCEPTION") {
+      return res.status(404).json({ error: "DID not found or contract error" });
+    }
+    res.status(500).json({ error: "Failed to resolve DID" });
+  }
+});
+
+// ✅ Revoke DID (Authority Only)
+app.post("/revoke", async (req, res) => {
+  try {
+    if (req.headers["x-authority-key"] !== AUTHORITY_API_KEY) {
+      return res.status(401).json({ error: "Unauthorized" });
+    }
+
+    const { did, reason } = req.body;
+
+    // 1) Verify DID exists
+    const [cid, issuer, issuedAt, revoked] = await contract.resolveDID(did);
+    if (!cid) {
+      return res.status(404).json({ error: "DID not found" });
+    }
+    if (revoked) {
+      return res.status(400).json({ error: "DID already revoked" });
+    }
+
+    // 2) Revoke DID on-chain
+    const gasEstimate = await contract.revokeDID.estimateGas(did);
+    const tx = await contract.revokeDID(did, {
+      gasLimit: (gasEstimate * 120n) / 100n,
+    });
+    const receipt = await tx.wait();
+
+    console.log(`✅ DID revoked: ${did}, Reason: ${reason || "Not specified"}`);
+
+    res.json({
+      revoked: true,
+      did,
+      txHash: tx.hash,
+      blockNumber: receipt.blockNumber,
+      reason: reason || null,
+    });
+  } catch (error) {
+    console.error("❌ Revoke DID error:", error);
+    if (error.code === "CALL_EXCEPTION") {
+      return res.status(400).json({ error: "Revocation failed. Check permissions." });
+    }
+    res.status(500).json({ error: "Failed to revoke DID" });
+  }
+});
+
+
+app.listen(4000, () => console.log("✅ Backend running on port 4000"));
