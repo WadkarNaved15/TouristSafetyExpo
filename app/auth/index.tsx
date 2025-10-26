@@ -77,7 +77,7 @@ export default function AuthScreen() {
   try {
    const response = await axios({
       method,
-      url: `${API_BASE_URL}/api${endpoint}`,
+      url: `${API_BASE_URL}${endpoint}`,
       data,
       headers: { 'Content-Type': 'application/json' },
     });

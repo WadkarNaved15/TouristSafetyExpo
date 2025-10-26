@@ -37,6 +37,13 @@ export default function TouristLayout() {
         }}
       /> */}
       <Tabs.Screen
+        name="translate"
+        options={{
+          title: "Translate",
+          tabBarIcon: ({ color, size }) => <FileText size={size} color={color} />,
+        }}
+      /> 
+      <Tabs.Screen
         name="profile"
         options={{
           title: "My Profile",
@@ -50,13 +57,7 @@ export default function TouristLayout() {
           tabBarIcon: ({ color, size }) => <FileText size={size} color={color} />,
         }}
       /> */}
-      <Tabs.Screen
-        name="translate"
-        options={{
-          title: "Translate",
-          tabBarIcon: ({ color, size }) => <FileText size={size} color={color} />,
-        }}
-      /> 
+      
    
     </Tabs>
   );

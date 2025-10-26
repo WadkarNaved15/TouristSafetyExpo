@@ -3,10 +3,11 @@ import { Stack, useRouter } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import * as Notifications from "expo-notifications";
 import { AuthProvider, useAuth } from "../context/AuthContext";
+import { LanguageProvider } from "../context/LanguageContext";
 import { Text, Pressable, View } from "react-native";
 import { Feather } from "@expo/vector-icons";
 import { LinearGradient } from "expo-linear-gradient";
-import {LanguageProvider} from "../context/LanguageContext";
+import LanguageSelector from "../components/LanguageSelector";
 
 // Configure notifications
 Notifications.setNotificationHandler({
@@ -43,12 +44,15 @@ function AppStack() {
   const router = useRouter();
   const { isAuthenticated, logout } = useAuth();
 
-  // Header for authenticated users (only buttons, no SafarNama title)
+  // Header for authenticated users (buttons + language selector)
   const authenticatedHeaderOptions = {
     headerTitle: "", // no title
     headerLeft: () => null, // remove SafarNama when logged in
     headerRight: () => (
       <View style={{ flexDirection: "row", gap: 10, marginRight: 15 }}>
+        {/* Language Selector */}
+        <LanguageSelector />
+
         {/* Translator button */}
         <Pressable
           onPress={() => router.push("/translate")}
@@ -71,7 +75,7 @@ function AppStack() {
         </Pressable>
 
         {/* Logout button */}
-       <Pressable
+        <Pressable
           onPress={logout}
           style={{ borderRadius: 8, overflow: "hidden" }}
         >
@@ -93,11 +97,15 @@ function AppStack() {
     ),
   };
 
-  // Header for non-authenticated users (centered SafarNama title)
+  // Header for non-authenticated users (SafarNama title + language selector)
   const unauthenticatedHeaderOptions = {
     headerTitle: () => <SafarNamaTitle />,
     headerLeft: () => null,
-    headerRight: () => null,
+    headerRight: () => (
+      <View style={{ marginRight: 15 }}>
+        <LanguageSelector />
+      </View>
+    ),
   };
 
   return (
@@ -165,10 +173,10 @@ function AppStack() {
 export default function RootLayout() {
   return (
     <LanguageProvider>
-    <AuthProvider>
-      <StatusBar style="auto" />
-      <AppStack />
-    </AuthProvider>
+      <AuthProvider>
+        <StatusBar style="auto" />
+        <AppStack />
+      </AuthProvider>
     </LanguageProvider>
   );
 }

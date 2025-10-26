@@ -444,25 +444,32 @@ const styles = StyleSheet.create({
     fontSize: 10,
     fontWeight: 'bold',
   },
-  activeFiltersContainer: {
+
+ activeFiltersContainer: {
     paddingHorizontal: 20,
     paddingVertical: 10,
     backgroundColor: '#FFFFFF',
+    minHeight: 56,
+    maxHeight: 56,
+    width: '100%',
   },
   activeFilterChip: {
     flexDirection: 'row',
     alignItems: 'center',
     backgroundColor: '#E0F2FE',
     paddingHorizontal: 12,
-    paddingVertical: 6,
+    paddingVertical: 10,
     borderRadius: 20,
     marginRight: 8,
     gap: 6,
+    minHeight: 36,
+    height: 36,
   },
   activeFilterText: {
     color: '#0EA5E9',
-    fontSize: 12,
+    fontSize: 14,
     fontWeight: '500',
+    lineHeight: 16,
   },
   listContainer: {
     padding: 20,

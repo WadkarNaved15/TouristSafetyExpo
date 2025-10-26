@@ -330,7 +330,7 @@ const DestinationDetail = () => {
               <TouchableOpacity
                 key={pkg._id}
                 style={styles.packageCard}
-                onPress={() => router.push(`/package/${pkg.id}`)}
+                onPress={() => router.push(`/package/${pkg._id}`)}
               >
                 <View style={styles.packageHeader}>
                   <View style={styles.packageInfo}>

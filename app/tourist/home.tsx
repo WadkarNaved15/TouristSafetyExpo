@@ -14,7 +14,6 @@ import {
   SafeAreaView,
 } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
-import { useNavigation } from '@react-navigation/native';
 import {
   Search,
   MapPin,
@@ -33,14 +32,12 @@ import {
 import axios from 'axios';
 import { api } from '../../lib/api';
 import { Destination , Package, Testimonial } from '../../types';
-import { router } from 'expo-router';
+import { router } from "expo-router";
 
 const { width: screenWidth, height: screenHeight } = Dimensions.get('window');
 
 
 export default function HomeScreen() {
-  const navigation = useNavigation();
-  
   const [searchQuery, setSearchQuery] = useState('');
   const [destinations, setDestinations] = useState<Destination[]>([]);
   const [travelPackages, setTravelPackages] = useState<Package[]>([]);
@@ -69,11 +66,11 @@ export default function HomeScreen() {
   };
 
 
-  const handleSearch = () => {
-    if (searchQuery.trim()) {
-      navigation.navigate('Search', { query: searchQuery });
-    }
-  };
+ const handleSearch = () => {
+  if (searchQuery.trim()) {
+    router.push(`/search?query=${encodeURIComponent(searchQuery.trim())}`);
+  }
+};
 
   const handleDestinationPress = (destinationId: string) => {
     router.push(`/destination/${destinationId}`);
